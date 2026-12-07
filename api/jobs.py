@@ -21,11 +21,23 @@ class handler(BaseHTTPRequestHandler):
         if url.path.rstrip("/") not in ("/jobs", "/api/jobs"):
             return self._send(404, {"error": "not found, try /jobs?city=Pune&q=analyst"})
         qs = parse_qs(url.query)
-        self._send(200, search(JOBS, city=qs.get("city", [None])[0], role_contains=qs.get("q", [None])[0]))
+        try:  # optional pagination: ?limit=20&offset=0 (no limit = everything)
+            limit = int(qs["limit"][0]) if "limit" in qs else None
+            offset = int(qs.get("offset", ["0"])[0])
+            if offset < 0 or (limit is not None and limit < 1):
+                raise ValueError
+        except ValueError:
+            return self._send(400, {"error": "limit must be a whole number >= 1, offset >= 0"})
+        jobs = search(JOBS, city=qs.get("city", [None])[0], role_contains=qs.get("q", [None])[0])
+        end = offset + limit if limit is not None else None
+        self._send(200, jobs[offset:end], total=len(jobs))
 
-    def _send(self, status, body):
+    def _send(self, status, body, total=None):
         data = json.dumps(body).encode()
         self.send_response(status)
+        if total is not None:
+            self.send_header("X-Total-Count", str(total))
+            self.send_header("Access-Control-Expose-Headers", "X-Total-Count")
         self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(data)))

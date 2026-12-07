@@ -20,6 +20,8 @@
   li a { color: var(--accent); font-weight: 600; text-decoration: none; }
   li a:hover, li a:focus-visible { text-decoration: underline; }
   .meta { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  #more { display: block; width: 100%; margin-top: 12px; padding: 12px; font: inherit; font-weight: 600; color: var(--accent); background: #fff; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+  #more[hidden] { display: none; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (min-width: 600px) { .filters { flex-direction: row; } select { width: 14rem; } }
 </style>
@@ -37,19 +39,28 @@
 <main>
   <p id="count" aria-live="polite">Loading…</p>
   <ul id="list"></ul>
+  <button id="more" type="button" hidden>Show more</button>
 </main>
 <script>
 // feed.json is already cleaned, fresher-only and newest first (python -m jobfeed.feed > docs/feed.json),
 // so this page only filters it: city must match, search text must be in the title (case-insensitive).
-const q = document.getElementById("q"), city = document.getElementById("city");
+// Pagination: show PAGE jobs, "Show more" adds PAGE more. A new filter starts again from the first page.
+// ponytail: all 206 jobs load at once; with thousands, fetch pages from the API (?limit=&offset=) instead.
+const PAGE = 20;
+const q = document.getElementById("q"), city = document.getElementById("city"), more = document.getElementById("more");
 const list = document.getElementById("list"), count = document.getElementById("count");
 const day = d => new Date(d + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-let jobs = [];
+let jobs = [], limit = PAGE;
 
 function render() {
   const text = q.value.trim().toLowerCase(), c = city.value;
-  const shown = jobs.filter(j => (!c || j.city === c) && j.title.toLowerCase().includes(text));
-  count.textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}` : "No jobs match. Try another city or word.";
+  const matched = jobs.filter(j => (!c || j.city === c) && j.title.toLowerCase().includes(text));
+  const shown = matched.slice(0, limit);
+  count.textContent = !matched.length ? "No jobs match. Try another city or word."
+    : shown.length < matched.length ? `Showing ${shown.length} of ${matched.length} jobs`
+    : `${matched.length} job${matched.length > 1 ? "s" : ""}`;
+  more.hidden = shown.length >= matched.length;
+  more.textContent = `Show more (${matched.length - shown.length} left)`;
   list.replaceChildren(...shown.map(j => {
     const li = document.createElement("li"), a = document.createElement("a"), meta = document.createElement("div");
     a.href = j.url; a.textContent = j.title; a.target = "_blank"; a.rel = "noopener";
@@ -66,8 +77,10 @@ fetch("feed.json").then(r => r.json()).then(data => {
   render();
 }).catch(() => { count.textContent = "Could not load jobs."; });
 
-q.addEventListener("input", render);
-city.addEventListener("change", render);
+const restart = () => { limit = PAGE; render(); };
+q.addEventListener("input", restart);
+city.addEventListener("change", restart);
+more.addEventListener("click", () => { limit += PAGE; render(); });
 </script>
 </body>
 </html>

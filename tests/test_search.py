@@ -1,4 +1,4 @@
-import json, threading, urllib.request
+import json, threading, urllib.error, urllib.request
 from http.server import HTTPServer
 from jobfeed.feed import load, normalize_city, search
 
@@ -39,5 +39,18 @@ def test_get_jobs_endpoint():
         jobs = json.load(urllib.request.urlopen(base + "/jobs?city=pune&q=ANALYST"))
         assert jobs and all(j["city"] == "Pune" and "analyst" in j["title"].lower() for j in jobs)
         assert [j["posted_on"] for j in jobs] == sorted((j["posted_on"] for j in jobs), reverse=True)
+
+        # pagination: optional limit/offset, total count in a header
+        everything = json.load(urllib.request.urlopen(base + "/jobs"))
+        r = urllib.request.urlopen(base + "/jobs?limit=5&offset=5")
+        assert json.load(r) == everything[5:10]
+        assert r.headers["X-Total-Count"] == str(len(everything))
+        assert json.load(urllib.request.urlopen(base + "/jobs?offset=200")) == everything[200:]
+        for bad in ("limit=abc", "limit=0", "offset=-1"):
+            try:
+                urllib.request.urlopen(base + "/jobs?" + bad)
+                assert False, bad + " should be rejected"
+            except urllib.error.HTTPError as e:
+                assert e.code == 400
     finally:
         server.shutdown()
