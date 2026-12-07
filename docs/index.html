@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher jobs</title>
+<style>
+  :root { --ink: #1a1a1a; --muted: #5f6368; --line: #e3e3e3; --bg: #f7f7f5; --accent: #0b57d0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  header > * { max-width: 40rem; margin-inline: auto; }
+  h1 { font-size: 1.15rem; margin-block: 0 10px; }
+  .filters { display: flex; flex-direction: column; gap: 8px; }
+  input, select { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #c4c4c4; border-radius: 8px; background: #fff; color: inherit; }
+  main { max-width: 40rem; margin: 0 auto; padding: 12px 16px 32px; }
+  #count { color: var(--muted); font-size: .9rem; margin: 0 0 8px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  li a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  li a:hover, li a:focus-visible { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (min-width: 600px) { .filters { flex-direction: row; } select { width: 14rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fresher jobs</h1>
+  <div class="filters">
+    <label class="sr" for="q">Search role</label>
+    <input id="q" type="search" placeholder="Search role, e.g. analyst" autocomplete="off">
+    <label class="sr" for="city">City</label>
+    <select id="city"><option value="">All cities</option></select>
+  </div>
+</header>
+<main>
+  <p id="count" aria-live="polite">Loading…</p>
+  <ul id="list"></ul>
+</main>
+<script>
+// feed.json is already cleaned, fresher-only and newest first (python -m jobfeed.feed > docs/feed.json),
+// so this page only filters it: city must match, search text must be in the title (case-insensitive).
+const q = document.getElementById("q"), city = document.getElementById("city");
+const list = document.getElementById("list"), count = document.getElementById("count");
+const day = d => new Date(d + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+let jobs = [];
+
+function render() {
+  const text = q.value.trim().toLowerCase(), c = city.value;
+  const shown = jobs.filter(j => (!c || j.city === c) && j.title.toLowerCase().includes(text));
+  count.textContent = shown.length ? `${shown.length} job${shown.length > 1 ? "s" : ""}` : "No jobs match. Try another city or word.";
+  list.replaceChildren(...shown.map(j => {
+    const li = document.createElement("li"), a = document.createElement("a"), meta = document.createElement("div");
+    a.href = j.url; a.textContent = j.title; a.target = "_blank"; a.rel = "noopener";
+    meta.className = "meta";
+    meta.textContent = `${j.company} · ${j.city} · ${j.experience} · ${day(j.posted_on)}`;
+    li.append(a, meta);
+    return li;
+  }));
+}
+
+fetch("feed.json").then(r => r.json()).then(data => {
+  jobs = data;
+  for (const c of [...new Set(data.map(j => j.city))].sort()) city.add(new Option(c, c));
+  render();
+}).catch(() => { count.textContent = "Could not load jobs."; });
+
+q.addEventListener("input", render);
+city.addEventListener("change", render);
+</script>
+</body>
+</html>

@@ -56,3 +56,6 @@ def search(jobs, city=None, role_contains=None, fresher_only=True):
         q = role_contains.strip().casefold()
         out = [j for j in out if q in j["title"].casefold()]
     return sorted(out, key=lambda j: j["posted_on"], reverse=True)  # ISO dates sort as strings
+
+if __name__ == "__main__":  # data for the frontend page: python -m jobfeed.feed > docs/feed.json
+    print(json.dumps(search(load()), indent=1))
