@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/jobs", "destination": "/api/jobs" }],
+  "functions": { "api/jobs.py": { "includeFiles": "{data,jobfeed}/**" } }
+}
