@@ -13,4 +13,5 @@ python -m http.server 8080 -d docs         # page: http://localhost:8080
 `GET /jobs?city=<city>&q=<text in title>` returns a JSON list of fresher posts, newest first. Both params are optional and case-insensitive, and city aliases work (`bangalore` → `Bengaluru`).
 Optional paging: `&limit=20&offset=0`. The total is in the `X-Total-Count` response header.
 
+Live API (Vercel): https://job-feed-amber.vercel.app/jobs?city=Pune&q=analyst
 Page (GitHub Pages, from `docs/`): https://princemachal171.github.io/job-feed/
